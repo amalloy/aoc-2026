@@ -4,11 +4,14 @@
 module Main where
 
 import Control.Arrow ((&&&))
+import Data.Foldable (foldMap')
 import Data.List (unfoldr)
 import Data.Maybe (mapMaybe)
+import Data.Monoid (Sum(..))
+import qualified Data.Set as S
 
 data Color = Red | Orange | Yellow | Green | Blue | Violet
-  deriving (Eq, Enum, Show)
+  deriving (Eq, Ord, Enum, Show)
 
 type Input = [Color]
 
@@ -23,8 +26,12 @@ step (Progress instrs@(goal:more) (_:(bs@(next:_)))) = Just $ (next, Progress in
 part1 :: Input -> Int
 part1 instrs = length $ unfoldr step (Progress instrs (cycle [Red ..]))
 
-part2 :: Input -> ()
-part2 = const ()
+part2 :: Input -> Int
+part2 instrs = let (Sum numInstrs, presentColors) = foldMap' consider instrs
+                   missing = (`S.notMember` presentColors)
+                   postRedGapSize = length $ takeWhile missing [Orange ..]
+               in 6 * numInstrs - (5 - postRedGapSize)
+  where consider c = (Sum 1, S.singleton c)
 
 prepare :: String -> Input
 prepare = mapMaybe color
