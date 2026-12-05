@@ -55,7 +55,7 @@ prepare :: String -> Input
 prepare = lines
 
 main :: IO ()
-main = readFile "input.txt" >>= print . (part1 &&& part2) . prepare
+main = print . (part1 &&& part2) . prepare =<< readFile "input.txt"
 
 {-# START_FILE LICENSE #-}
 Copyright {{author-name}}{{^author-name}}Author name here{{/author-name}} (c) {{year}}{{^year}}2021{{/year}}

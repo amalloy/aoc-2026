@@ -17,4 +17,4 @@ prepare :: String -> Input
 prepare = lines
 
 main :: IO ()
-main = readFile "input.txt" >>= print . (part1 &&& part2) . prepare
+main = print . (part1 &&& part2) . prepare =<< readFile "input.txt"
