@@ -5,7 +5,6 @@ module Main where
 
 import Control.Arrow ((&&&))
 import Data.Foldable (foldMap')
-import Data.List (unfoldr)
 import Data.Maybe (mapMaybe)
 import Data.Monoid (Sum(..))
 import qualified Data.Set as S
@@ -15,16 +14,11 @@ data Color = Red | Orange | Yellow | Green | Blue | Violet
 
 type Input = [Color]
 
-data Progress = Progress {instructions, board :: [Color]}
-
-step :: Progress -> Maybe (Color, Progress)
-step (Progress [] _) = Nothing
-step (Progress instrs@(goal:more) (_:(bs@(next:_)))) = Just $ (next, Progress instrs' bs)
-  where instrs' | next == goal = more
-                | otherwise = instrs
+distance :: Color -> Color -> Int
+distance a b = (fromEnum b - fromEnum a - 1) `mod` 6 + 1
 
 part1 :: Input -> Int
-part1 instrs = length $ unfoldr step (Progress instrs (cycle [Red ..]))
+part1 instrs = sum . zipWith distance (Red:instrs) $ instrs
 
 part2 :: Input -> Int
 part2 instrs = let (Sum numInstrs, presentColors) = foldMap' consider instrs
