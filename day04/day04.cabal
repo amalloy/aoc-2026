@@ -26,6 +26,8 @@ executable day04
                      , regex-applicative
                      , recursion-schemes
                      , lens
+                     , split
+                     , infinite-list
                      , mtl
                      , transformers
                      , QuickCheck

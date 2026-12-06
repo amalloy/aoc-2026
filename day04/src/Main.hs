@@ -1,14 +1,29 @@
-{-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE PostfixOperators #-}
 {-# LANGUAGE LambdaCase #-}
 
 module Main where
 
 import Control.Arrow ((&&&))
+import Data.List (transpose)
+import Data.List.Split (chunksOf)
+import Data.List.Infinite ((...))
+import qualified Data.List.Infinite as Inf
 
-type Input = [String]
+type Color = Char
+type Barcode = [Color]
+type Input = [Barcode]
 
-part1 :: Input -> ()
-part1 = const ()
+printableIn :: Barcode -> Int -> Bool
+b `printableIn` n = let chunks = chunksOf n b
+                        repetitions = transpose chunks
+                    in all singleColor repetitions
+  where singleColor [] = True
+        singleColor ('?':b) = singleColor b
+        singleColor (c:b) = all (`elem` ['?',c]) b
+
+part1 :: Input -> Int
+part1 = sum . map shortestPrintable
+  where shortestPrintable b = Inf.head . Inf.filter (b `printableIn`) $ (1...)
 
 part2 :: Input -> ()
 part2 = const ()
