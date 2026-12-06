@@ -21,12 +21,14 @@ b `printableIn` n = let chunks = chunksOf n b
         singleColor ('?':b) = singleColor b
         singleColor (c:b) = all (`elem` ['?',c]) b
 
+shortestPrintable :: Barcode -> Int
+shortestPrintable b = Inf.head . Inf.filter (b `printableIn`) $ (1...)
+
 part1 :: Input -> Int
 part1 = sum . map shortestPrintable
-  where shortestPrintable b = Inf.head . Inf.filter (b `printableIn`) $ (1...)
 
-part2 :: Input -> ()
-part2 = const ()
+part2 :: Input -> Int
+part2 = shortestPrintable . concat
 
 prepare :: String -> Input
 prepare = lines
