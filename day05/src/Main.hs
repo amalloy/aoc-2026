@@ -5,9 +5,11 @@
 module Main where
 
 import Control.Arrow ((&&&))
+import Control.Monad (replicateM)
 import Data.Char (intToDigit)
 import Data.Maybe (fromMaybe)
-import Numeric (readOct)
+import qualified Data.IntSet as S
+import Numeric (showOct)
 
 import Text.Regex.Applicative (RE, (=~), some, (<|>), asum)
 import Text.Regex.Applicative.Common (decimal)
@@ -15,8 +17,10 @@ import Text.Regex.Applicative.Common (decimal)
 type Button = Int -> Int
 type Input = [Button]
 
-part1 :: Input -> ()
-part1 = const ()
+part1 :: Input -> Int
+part1 bs = sum . S.elems . S.fromList $ do
+  buttons <- replicateM 3 bs
+  pure $ foldl' (flip ($)) 0 buttons
 
 part2 :: Input -> ()
 part2 = const ()
