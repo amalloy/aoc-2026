@@ -5,7 +5,7 @@
 module Main where
 
 import Control.Arrow ((&&&))
-import Control.Monad (replicateM)
+import Control.Monad (replicateM, guard)
 import Data.Char (intToDigit)
 import Data.Maybe (fromMaybe)
 import qualified Data.IntSet as S
@@ -22,8 +22,19 @@ part1 bs = sum . S.elems . S.fromList $ do
   buttons <- replicateM 3 bs
   pure $ foldl' (flip ($)) 0 buttons
 
-part2 :: Input -> ()
-part2 = const ()
+part2 :: Input -> Int
+part2 bs = sum . S.elems $ go S.empty (S.singleton 0)
+  where go visited open = case S.maxView open of
+          Nothing -> visited
+          Just (n, open') | S.member n visited -> go visited open'
+                          | otherwise -> go (S.insert n visited) open''
+            where open'' = open' <> reachables
+                  reachables = S.fromList $ do
+                    b <- bs
+                    let n' = b n
+                    guard $ n' < 10000
+                    guard $ n' `S.notMember` visited
+                    pure n'
 
 prepare :: String -> Input
 prepare = fromMaybe (error "no parse") . (=~ input)
