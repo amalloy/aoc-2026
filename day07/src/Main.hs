@@ -5,32 +5,41 @@
 module Main where
 
 import Debug.Trace
+
 import Control.Arrow ((&&&))
-import Control.Monad.Trans.State.Strict
 import Data.Char (isUpperCase)
+import Data.Either (isLeft)
 import qualified Data.Map.Lazy as M
-import Data.Maybe (fromMaybe, catMaybes, listToMaybe)
+import qualified Data.Map.Strict as SM
+import Data.Maybe (fromMaybe, mapMaybe, listToMaybe)
 
 import Text.Regex.Applicative ((=~), psym, some, asum)
 import Text.Regex.Applicative.Common (signed, decimal)
 
 type Coord = (Int, Int)
 type Location = String
-data Direction = At Coord | Coord `From` Location | Between Location Location deriving Show
+data Direction = At Coord | Coord `From` Location | Between Location Location deriving (Eq, Show)
 data Description = Description Location Direction deriving Show
+data Method = Simple Direction
+            | StepTwice Location Location
+            deriving (Eq, Show)
 
 type Input = [Description]
-newtype Graph = Graph (M.Map Location [State Graph (Maybe Coord)])
 
 plus :: Coord -> Coord -> Coord
 plus (x, y) (dx, dy) = (x + dx, y + dy)
 minus :: Coord -> Coord -> Coord
 minus (x, y) (dx, dy) = (x - dx, y - dy)
 
-between :: Coord -> Coord -> Coord
+between, unbetween :: Coord -> Coord -> Coord
 between (x1, y1) (x2, y2) = (avg x1 x2, avg y1 y2)
-avg :: Int -> Int -> Int
-avg a b = (a + b) `div` 2
+  where avg a b = (a + b) `div` 2
+unbetween b c = c `plus` c `minus` b
+-- when c is between a and b
+-- c = (a + b) / 2
+-- 2c = a + b
+-- a = 2c - b
+-- b = 2c - a
 
 part1 :: Input -> Coord
 part1 descs = m M.! "SHOVEL"
@@ -42,55 +51,51 @@ part1 descs = m M.! "SHOVEL"
                      Between a b -> between (get a) (get b))
         get = (m M.!)
 
-part2 :: Input -> Maybe Coord
-part2 descs = evalState (resolve "X") (Graph m)
-  where m = M.fromListWith (++) $ do
+fixPoint :: Eq a => (a -> a) -> a -> a
+fixPoint f x | x' == x = x
+             | otherwise = fixPoint f x'
+  where x' = trace "stepping" $ f x
+
+--part2 :: Input -> Either Coord [Method]
+part2 descs = finalMap -- M.! "X"
+  where finalMap :: SM.Map Location (Either Coord [Method])
+        finalMap = fixPoint enhance . fmap Right . SM.fromListWith (++) $ do
           Description k v <- descs
-          case v of
-            At c -> [(k, [pure (Just c)])]
-            c `From` loc -> [ (k, [tryCompute k [loc] $ \[p] -> p `plus` c])
-                            , (loc, [tryCompute loc [k] $ \[p] -> p `minus` c])
-                            ]
-            Between a b -> [ (k, [tryCompute k [a, b] $ \[a', b'] -> between a' b'])
-                           , (a, [tryCompute a [k, b] $ \[k', b'] -> k' `plus` k' `minus` b'])
-                           , (b, [tryCompute b [k, a] $ \[k', a'] -> k' `plus` k' `minus` a'])
+          [(k, [Simple v])] ++ case v of
+            At _ -> []
+            c `From` p -> [(p, [Simple $ ((0, 0) `minus` c) `From` k])]
+            Between a b -> [ (a, [StepTwice b k])
+                           , (b, [StepTwice a k])
                            ]
+        enhance m = fmap solve m
+          where solve (Left c) = Left c
+                solve (Right methods) = case listToMaybe . mapMaybe follow $ methods of
+                  Nothing -> Right methods
+                  Just c -> Left c
+                follow (Simple d) = case d of
+                  At c -> traceShow d $ Just c
+                  delta `From` p -> using [p] $ \[p'] -> traceShow d $ p' `plus` delta
+                  Between a b -> using [a, b] $ \[a', b'] -> traceShow d $ between a' b'
+                follow d@(StepTwice from to) = using [from, to] $ \[f, t] -> traceShow d $ unbetween f t
+                using :: [Location] -> ([Coord] -> Coord) -> Maybe Coord
+                using deps f = fmap f (traverse findNow deps)
+                findNow :: Location -> Maybe Coord
+                findNow p = case m SM.! p of
+                  Left c -> Just c
+                  _ -> Nothing
 
--- c is between a and b
--- c = (a + b) / 2
--- 2c = a + b
--- a = 2c - b
--- b = 2c - a
-
-tryCompute :: Location -> [Location] -> ([Coord] -> Coord) -> State Graph (Maybe Coord)
-tryCompute goal deps f = do
-  traceM $ "Hoping to find " <> goal <> " via " <> show deps
-  options <- forget goal
-  sequenceA <$> traverse resolve deps >>= \case
-    Nothing -> traceM ("missed " ++ goal) *> pure Nothing <* modify' (\(Graph g) -> Graph (M.insert goal options g))
-    Just results -> do
-      let c = f results
-      traceM $ "found " ++ goal
-      modify' (\(Graph g) -> Graph (M.insert goal [pure (Just c)] g))
-      pure (Just c)
-
-forget :: Location -> State Graph [State Graph (Maybe Coord)]
-forget k = do
-  Graph m <- get
-  put $ Graph (M.insert k [] m)
-  pure $ m M.! k
-
-resolve :: Location -> State Graph (Maybe Coord)
-resolve k = do
-  Graph g <- get
-  traceM $ "resolving " ++ k
-  let options = g M.! k
-  case options of
-    [] -> traceM "black hole"
-    [_] -> traceM "one option"
-    (_:_) -> traceM "multiple options"
-  attempts <- sequenceA options
-  pure $ listToMaybe . catMaybes $ attempts
+gettable :: SM.Map Location (Either Coord [Method]) -> [(Location, Method)]
+gettable m = do
+  (k, vs) <- SM.assocs m
+  case vs of
+    Left _ -> []
+    Right methods -> do
+      method <- methods
+      case method of
+        Simple (_ `From` p) | isLeft (m SM.! p) -> [(k, method)]
+        Simple (Between a b) | all (isLeft . (m SM.!)) [a, b] -> [(k, method)]
+        StepTwice a b | all (isLeft . (m SM.!)) [a, b] -> [(k, method)]
+        _ -> []
 
 prepare :: String -> Input
 prepare = fromMaybe (error "no parse") . (=~ input)
