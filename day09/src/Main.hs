@@ -4,6 +4,7 @@
 module Main where
 
 import Control.Arrow ((&&&))
+import Control.Monad (guard)
 import qualified Data.Map.Strict as M
 
 data Trace = Vertical | Horizontal | F | Seven | L | J
@@ -12,13 +13,16 @@ data Cell = Obstruction | Damaged | Known Trace
   deriving (Show, Eq)
 
 data Connectedness = Connected | Blocked
-  deriving (Show, Eq, Enum, Bounded)
+  deriving (Show, Eq, Ord, Enum, Bounded)
 type Constraint = Maybe Connectedness
 
 data Pair a = Pair a a
   deriving (Eq, Ord, Show, Foldable, Functor)
 type Coord = Pair Int
 type Delta a = a
+instance Applicative Pair where
+  pure x = Pair x x
+  Pair fx fy <*> Pair x y = Pair (fx x) (fy y)
 
 type Board = M.Map Coord Cell
 type Input = Board
@@ -28,6 +32,8 @@ north = Pair (-1) 0
 south = Pair 1 0
 east = Pair 0 1
 west = Pair 0 (-1)
+directions :: [Delta Coord]
+directions = [north, south, east, west]
 connections :: Trace -> Pair (Delta Coord)
 connections = \case
   Vertical -> Pair north south
@@ -36,6 +42,32 @@ connections = \case
   Seven -> Pair west south
   L -> Pair north east
   J -> Pair north west
+
+trace :: [Delta Coord] -> (Delta Coord -> [Delta Coord] -> Bool) -> Trace
+trace dirs match = head $ do
+  t <- [minBound..maxBound]
+  let cs = connections t
+  guard $ all (`match` dirs) cs
+  pure t
+
+infer :: M.Map Coord Cell -> Coord -> Cell -> Cell
+infer g c Damaged = let constraints = M.fromListWith (<>) $ do
+                          d <- directions
+                          let c' = liftA2 (+) c d
+                              imply s = [(s, [d])]
+                          case M.lookup c' g of
+                            Nothing -> imply Blocked
+                            Just Damaged -> []
+                            Just Obstruction -> imply Blocked
+                            Just (Known t) | (fmap negate d) `elem` (connections t) -> imply Connected
+                                           | otherwise -> imply Blocked
+                        solutions = M.filter ((== 2) . length) constraints
+                    in case M.assocs solutions of
+                         ((connectedness, dirs):_) -> Known . trace dirs $ case connectedness of
+                           Connected -> elem
+                           Blocked -> notElem
+                         _ -> Damaged
+infer _ _ x = x
 
 part1 :: Input -> ()
 part1 = const ()
