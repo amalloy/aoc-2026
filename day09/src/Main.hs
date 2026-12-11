@@ -69,8 +69,27 @@ infer g c Damaged = let constraints = M.fromListWith (<>) $ do
                          _ -> Damaged
 infer _ _ x = x
 
-part1 :: Input -> ()
-part1 = const ()
+fixPoint :: Eq a => (a -> a) -> a -> a
+fixPoint f x | x == x' = x
+             | otherwise = fixPoint f x'
+  where x' = f x
+
+step :: M.Map Coord Cell -> M.Map Coord Cell
+step g = M.mapWithKey (infer g) g
+
+cost :: Coord -> Cell -> Int
+cost (Pair y x) (Known t) = factor * case t of
+  Vertical -> 2
+  Horizontal -> 3
+  F -> 5
+  Seven -> 7
+  L -> 11
+  J -> 13
+  where factor = y + 1 + (1000 * x)
+cost _ _ = 0
+
+part1 :: Input -> Int
+part1 = sum . map (uncurry cost) . M.assocs . fixPoint step
 
 part2 :: Input -> ()
 part2 = const ()
