@@ -22,10 +22,6 @@ executable day10
               -Wredundant-constraints
   build-depends:       base >= 4.7 && < 5
                      , containers
-                     , parsec
-                     , regex-applicative
-                     , recursion-schemes
-                     , lens
-                     , mtl
                      , transformers
-                     , QuickCheck
+                     , search-algorithms
+                     , split
