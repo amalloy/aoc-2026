@@ -46,21 +46,19 @@ part1 mazes = product <$> traverse solve mazes
 part2 :: Input -> Maybe Int
 part2 mazes = product <$> traverse solve mazes
   where solve :: Maze -> Maybe Int
-        solve (Maze g ss rs) = fst <$> aStar (nexts g) (const (const 1)) (h ss) (== ss) rs
-        nexts :: Grid -> (S.Set Coord -> [S.Set Coord])
+        solve (Maze g ss rs) = fst <$> aStar (nexts g) (const (const 1)) h (all (uncurry (==))) rs'
+          where rs' = S.fromList $ zip (toList ss) (toList rs)
         nexts g rs = do
           delta <- directions
           pure . S.fromList $ do
-            r <- toList rs
-            let r' = r `plus` delta
-            pure $ if M.lookup r' g == Just Floor
-              then r'
-              else r
-        h ss rs = maximum $ do
-          r <- toList rs
-          pure . minimum $ do
-            s <- toList ss
-            pure $ dist2 r s
+            (goal, pos) <- toList rs
+            let r' = pos `plus` delta
+            pure $ (goal, if M.lookup r' g == Just Floor
+                     then r'
+                     else pos)
+        h rs = maximum $ do
+          (goal, pos) <- toList rs
+          pure $ dist2 goal pos
 
 prepare :: String -> Input
 prepare = map maze . splitOn [""] . lines
